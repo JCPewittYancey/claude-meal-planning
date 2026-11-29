@@ -26,6 +26,9 @@ script parses the cell text itself so nothing is reinterpreted in transit.
 People are discovered from the table: anyone with any per-person row ("<name>_fiber_min" and so
 on) is a household member, and every member needs the full set of per-person rows (PERSON_KEYS),
 "none" where unused. Adding someone to the household is a doc edit, not a code change.
+<name>_daily_dessert_calories / _protein / _fiber describe food the person eats every day that is
+never planned (a daily dessert, for example). They are added to every day's totals, restaurant
+and away days included, before any calorie, protein, or fiber check; "none" means nothing unplanned.
 Rules: every key in SCRIPT_SCHEMA must be present and marked Script; a Script
 row whose key this script does not know is an error (the doc is ahead of the
 code); a known key marked Claude is an error. Claude rows are otherwise ignored.
@@ -137,7 +140,7 @@ import re
 import sys
 from datetime import date, timedelta
 
-VERSION = "2.9.0"
+VERSION = "2.10.0"
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MAIN_SLOTS = ("Breakfast", "Lunch", "Dinner")
@@ -177,6 +180,11 @@ PERSON_KEYS = {
     "restaurant_meal_calories": "int_or_none",
     "protein_shakes_default_per_day": "int_or_none",
     "protein_shakes_max_per_day": "int_or_none",
+    # Food a person eats every day that is never planned (e.g. a daily dessert). Added to every
+    # day's totals, restaurant and away days included. "none" = nothing unplanned.
+    "daily_dessert_calories": "int_or_none",
+    "daily_dessert_protein": "int_or_none",
+    "daily_dessert_fiber": "int_or_none",
 }
 PERSON_KEY_RE = re.compile(r"^([a-z][a-z0-9]*)_(" + "|".join(PERSON_KEYS) + r")$")
 KNOWN_PEOPLE = []  # filled from the Parameters table by load_params
@@ -419,7 +427,10 @@ def main():
         dname = day["day"]
         levels = day.get("fasting_effective_level", {})
         instant_pot_uses = 0
-        day_totals = {p: {"protein": 0.0, "fiber": 0.0, "calories": 0.0} for p in people}
+        day_totals = {p: {"protein": float(person_target(P, p, "daily_dessert_protein") or 0),
+                          "fiber": float(person_target(P, p, "daily_dessert_fiber") or 0),
+                          "calories": float(person_target(P, p, "daily_dessert_calories") or 0)}
+                      for p in people}
         shakes = {p: 0.0 for p in people}
         day_has_restaurant = {p: False for p in people}
         day_away = {p: bool((day.get("away") or {}).get(p)) for p in people}
@@ -797,6 +808,13 @@ def main():
 
     # --- Report ---
     print("DAY TOTALS (kcal / protein g / fiber g; R = includes a restaurant meal):")
+    extras = []
+    for p in people:
+        dc, dp, df = (person_target(P, p, f"daily_dessert_{n}") or 0 for n in ("calories", "protein", "fiber"))
+        if dc or dp or df:
+            extras.append(f"{p} {dc} kcal / {dp} g protein / {df} g fiber")
+    if extras:
+        print("  Totals include unplanned daily dessert: " + "; ".join(extras) + ".")
     for dname, tots, rest in day_report:
         parts = [f"{p}: {tots[p]['calories']:.0f} / {tots[p]['protein']:.0f} / {tots[p]['fiber']:.0f}{' R' if rest[p] else ''}"
                  for p in people]
