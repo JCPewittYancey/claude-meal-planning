@@ -37,6 +37,10 @@ PARAMS = [
     ("james_restaurant_meal_calories", "750", "Script"),
     ("james_protein_shakes_default_per_day", "1", "Script"),
     ("james_protein_shakes_max_per_day", "2", "Script"),
+    ("jacob_daily_dessert_calories", "none", "Script"), ("jacob_daily_dessert_protein", "none", "Script"),
+    ("jacob_daily_dessert_fiber", "none", "Script"),
+    ("james_daily_dessert_calories", "none", "Script"), ("james_daily_dessert_protein", "none", "Script"),
+    ("james_daily_dessert_fiber", "none", "Script"),
     ("outing_min_gap_days", "21", "Claude"), ("perishable_days", "Monday, Tuesday, Wednesday", "Claude"),
 ]
 
@@ -536,6 +540,69 @@ def _(p):
     m.update(recipe_id=2, name="Bean Bowl", eaters=["Jacob", "James"], servings_consumed={"Jacob": 1, "James": 1})
     meals(p)[:] = [x for x in meals(p) if x["name"] != "Garlic herb salmon"]
     return p, None
+
+
+# --- Daily unplanned dessert (v2.10.0) ---
+# Baseline Jacob day: Oat Bake 400 + Bean Bowl 2 x 450 + Quick Tofu Stir Fry 500 = 1800 kcal, 85 g protein, 36 g fiber.
+JACOB_RANGE = {"jacob_calories_target": "1850", "jacob_calories_tolerance": "150"}
+
+
+@case("dessert rows of none leave totals unchanged", 0, "Jacob: 1800 / 85")
+def _(p):
+    return p, None
+
+
+@case("daily dessert is added to the day total", 0, "Jacob: 2000 / 88 / 36")
+def _(p):
+    return p, params(dict(JACOB_RANGE, jacob_daily_dessert_calories="200", jacob_daily_dessert_protein="3",
+                          jacob_daily_dessert_fiber="0"))
+
+
+@case("daily dessert can push a day over the calorie range", 1, "Jacob calories 2100 vs target 1850")
+def _(p):
+    return p, params(dict(JACOB_RANGE, jacob_daily_dessert_calories="300"))
+
+
+@case("daily dessert protein counts toward the protein floor", 0, "PASSED")
+def _(p):
+    return p, params({"jacob_protein_min": "88", "jacob_daily_dessert_protein": "3"})
+
+
+@case("without the dessert the same day misses that floor", 1, "protein 85g below minimum 88g")
+def _(p):
+    return p, params({"jacob_protein_min": "88"})
+
+
+@case("daily dessert is added on a restaurant day too", None, "James: 1750")
+def _(p):
+    p["days"][0]["day"] = "Sunday"
+    keep = [m for m in meals(p) if m["slot"] not in ("Breakfast", "Lunch")]
+    keep.append(meal("Lunch", ["Jacob", "James"], "Restaurant", "restaurant"))
+    meals(p)[:] = keep
+    return p, params({"james_daily_dessert_calories": "200"})
+
+
+@case("report names the unplanned dessert", 0, "Totals include unplanned daily dessert: Jacob 200 kcal / 3 g protein / 0 g fiber")
+def _(p):
+    return p, params(dict(JACOB_RANGE, jacob_daily_dessert_calories="200", jacob_daily_dessert_protein="3",
+                          jacob_daily_dessert_fiber="0"))
+
+
+@case("missing dessert row is an input error", 2, "james_daily_dessert_fiber is missing")
+def _(p):
+    return p, params(drop="james_daily_dessert_fiber")
+
+
+@case("dessert row marked Claude is an input error", 2, "jacob_daily_dessert_calories is read by the validator but is marked claude")
+def _(p):
+    rows = params()
+    next(r for r in rows if r["key"] == "jacob_daily_dessert_calories")["checked_by"] = "Claude"
+    return p, rows
+
+
+@case("unreadable dessert value is an input error", 2, "cannot read value '200 kcal'")
+def _(p):
+    return p, params({"jacob_daily_dessert_calories": "200 kcal"})
 
 
 def main():
