@@ -19,7 +19,7 @@ The meal-planner skill downloads `validate_plan.py` (and, for split planning, `m
 ## Changing the script
 
 1. Edit `validate_plan.py` and bump `VERSION`.
-2. If you added a Script parameter, add its row to the doc's Parameters table and to `PARAMS` in the tests.
+2. If you added a Script parameter, add its row to the doc's Parameters table and to `PARAMS` in the tests. A new per-person key needs a row for every household member (`none` where unused), and the doc must be updated right after the commit, because the old and new validator each refuse the other's Parameters table.
 3. Add a test case for the new rule, run the tests, commit to `main`.
 
 This repo is public because the skill fetches it without credentials. Do not commit anything private.

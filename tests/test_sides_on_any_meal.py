@@ -1,4 +1,4 @@
-"""Tests for validate_plan.py 2.9.0: side_ids on any meal, not only assembly meals.
+"""Tests for validate_plan.py (since 2.9.0): side_ids on any meal, not only assembly meals.
 
 Run from the repo root:  python3 tests/test_sides_on_any_meal.py
 """
@@ -16,7 +16,8 @@ PARAMS = [P("recency_days","28"),P("new_recipe_min","0"),P("variety_breakfast_pe
  P("protein_shake_recipe_name","Shake"),P("a_calories_target","none"),P("a_calories_tolerance","none"),
  P("a_protein_min","none"),P("a_protein_soft_min","none"),P("a_fiber_min","none"),P("a_fiber_max","none"),
  P("a_restaurant_meal_calories","none"),P("a_protein_shakes_default_per_day","none"),
- P("a_protein_shakes_max_per_day","none")]
+ P("a_protein_shakes_max_per_day","none"),P("a_daily_dessert_calories","none"),
+ P("a_daily_dessert_protein","none"),P("a_daily_dessert_fiber","none")]
 def rec(i, name, cat):
     return {"id": i, "name": name, "category": cat, "source": "Web", "flavor_key": None, "last_used": None,
             "last_used_a": None, "times_used": 0, "rating_a": "Untried", "retired": False, "notes": "",
