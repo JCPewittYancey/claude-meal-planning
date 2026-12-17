@@ -140,7 +140,7 @@ import re
 import sys
 from datetime import date, timedelta
 
-VERSION = "2.10.0"
+VERSION = "2.10.1"
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MAIN_SLOTS = ("Breakfast", "Lunch", "Dinner")
@@ -644,10 +644,18 @@ def main():
                     )
                 blocked = recent_snack.get(rid, set()) & set(eaters)
                 if blocked and not (rec and is_exempt(rec)):
-                    violations.append(
-                        f"{label}: snack component eaten by {', '.join(sorted(blocked))} within the last "
-                        f"{P['recency_days']} days."
-                    )
+                    if meal.get("user_requested"):
+                        # A recipe the user names for this plan is allowed despite recency
+                        # (planning rules); snacks follow the same override as main slots.
+                        warnings.append(
+                            f"{label}: snack recency overridden for {', '.join(sorted(blocked))} by explicit "
+                            f"user request (eaten within the last {P['recency_days']} days)."
+                        )
+                    else:
+                        violations.append(
+                            f"{label}: snack component eaten by {', '.join(sorted(blocked))} within the last "
+                            f"{P['recency_days']} days."
+                        )
 
             # --- Protein shakes ---
             rname = (rec.get("name") if rec else mname) or ""
